@@ -1,0 +1,14 @@
+.site-footer {
+  border-top: 1px solid var(--beige);
+  background-color: var(--ivory);
+  color: var(--charcoal);
+}
+
+.footer-link {
+  color: rgba(41, 40, 33, 0.7);
+  transition: color 0.15s ease;
+}
+
+.footer-link:hover {
+  color: var(--charcoal);
+}

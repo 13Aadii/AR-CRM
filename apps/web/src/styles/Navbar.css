@@ -1,0 +1,36 @@
+.navbar-header {
+  border-bottom: 1px solid var(--beige);
+  background-color: rgba(250, 249, 246, 0.92);
+  backdrop-filter: blur(10px);
+}
+
+.navbar-brand {
+  color: var(--charcoal);
+  letter-spacing: -0.02em;
+}
+
+.navbar-brand-dot {
+  color: var(--gold);
+}
+
+.navbar-link {
+  position: relative;
+  color: rgba(41, 40, 33, 0.72);
+  transition: color 0.15s ease;
+}
+
+.navbar-link:hover,
+.navbar-link.active {
+  color: var(--charcoal);
+}
+
+.navbar-link.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 1.5px;
+  background-color: var(--gold);
+  border-radius: 999px;
+}

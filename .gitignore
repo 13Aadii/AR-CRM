@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Build output
+dist/
+build/
+coverage/
+
+# Logs
+*.log
+npm-debug.log*
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+temp/
+tmp/
+
+# Local uploads and private documents
+uploads/
+storage/
+
+# Prisma generated client (if regenerated during CI/deploy)
+apps/api/generated/
+
+# Vite / ESLint caches
+.vite/
+.eslintcache
+
+# SSL/TLS keys or certificates
+*.pem
+*.key

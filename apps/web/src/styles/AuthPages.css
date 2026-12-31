@@ -1,0 +1,25 @@
+.auth-wrapper {
+  background-color: var(--ivory);
+}
+
+.auth-card {
+  border: 1px solid var(--beige);
+  background-color: var(--ivory);
+  border-radius: 0.75rem;
+}
+
+.auth-eyebrow {
+  color: var(--gold);
+  letter-spacing: 0.2em;
+}
+
+.auth-input {
+  border: 1px solid var(--beige);
+  background-color: #ffffff;
+  color: var(--charcoal);
+}
+
+.auth-input:focus {
+  outline: none;
+  border-color: var(--gold);
+}

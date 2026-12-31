@@ -1,0 +1,14 @@
+.home-page {
+  background-color: var(--ivory);
+  color: var(--charcoal);
+}
+
+.home-eyebrow {
+  color: var(--gold);
+  letter-spacing: 0.2em;
+}
+
+.home-pillars {
+  border-top: 1px solid var(--beige);
+  background-color: rgba(237, 229, 216, 0.25);
+}
