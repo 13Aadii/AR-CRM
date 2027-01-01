@@ -1,4 +1,3 @@
-
 {
   "name": "ar-crm",
   "version": "1.0.0",
@@ -14,5 +13,9 @@
     "dev:api": "npm run dev --workspace=apps/api",
     "build": "npm run build --workspace=apps/web",
     "lint": "npm run lint --workspaces --if-present"
+  },
+  "overrides": {
+    "effect": "^3.22.1",
+    "mysql2": "^3.25.0"
   }
 }
