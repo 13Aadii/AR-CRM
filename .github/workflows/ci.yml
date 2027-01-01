@@ -26,6 +26,9 @@ jobs:
       - name: Lint workspaces
         run: npm run lint
 
+      - name: Generate Prisma Client
+        run: npx prisma generate --schema=apps/api/prisma/schema.prisma
+
       - name: Run API tests
         run: npm test --workspace=apps/api
 
