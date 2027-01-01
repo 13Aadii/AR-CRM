@@ -62,6 +62,7 @@ test('Document Storage & Security Suite', async (t) => {
   t.after(() => server.close());
 
   stubMethod(t, prisma.auditLog, 'create', async () => ({ id: 'audit-1' }));
+  stubMethod(t, prisma.membership, 'findMany', async () => []);
 
   const mockUser = (id, role = 'DRIVER', orgId = 'org-A') => {
     stubMethod(t, prisma.user, 'findUnique', async () => ({
