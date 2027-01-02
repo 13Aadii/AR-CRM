@@ -71,18 +71,40 @@ async function verifySmtpConnection() {
   }
 }
 
+async function sendViaBrevo({ from, to, replyTo, subject, text, html }) {
+  const apiKey = process.env.BREVO_API_KEY?.trim();
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'accept': 'application/json',
+      'content-type': 'application/json',
+      'api-key': apiKey,
+    },
+    body: JSON.stringify({
+      sender: { email: from, name: 'AR.CRM' },
+      to: [{ email: to }],
+      ...(replyTo ? { replyTo: { email: replyTo } } : {}),
+      subject,
+      textContent: text,
+      htmlContent: html,
+    }),
+  });
+
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    const err = new Error(body?.message || `Brevo API error (${res.status})`);
+    err.code = body?.code || `BREVO_${res.status}`;
+    err.responseCode = res.status;
+    throw err;
+  }
+
+  const data = await res.json().catch(() => ({}));
+  return { mocked: false, accepted: true, messageId: data?.messageId };
+}
+
 async function sendOtpEmail({ to, name, otp }) {
   const { from, isProd } = getSmtpConfig();
   const sender = from || 'no-reply@ar-crm.local';
-
-  let transporter;
-  try {
-    transporter = createTransporter();
-  } catch (err) {
-    const info = sanitizeSmtpError(err);
-    logger.error('SMTP transport initialization failed', info);
-    throw err;
-  }
 
   const subject = `Your AR.CRM Verification Code: ${otp}`;
   const text = `Hi ${name || 'there'},\n\nYour verification code is: ${otp}\n\nThis code expires in 10 minutes.\n\nIf you did not request this, please ignore this email.`;
@@ -99,6 +121,24 @@ async function sendOtpEmail({ to, name, otp }) {
       </p>
     `
   );
+
+  if (process.env.BREVO_API_KEY?.trim() && !customTransporterFactory) {
+    try {
+      return await sendViaBrevo({ from: sender, to, subject, text, html });
+    } catch (err) {
+      logger.error('OTP email delivery failed via Brevo', { to, ...sanitizeSmtpError(err) });
+      throw err;
+    }
+  }
+
+  let transporter;
+  try {
+    transporter = createTransporter();
+  } catch (err) {
+    const info = sanitizeSmtpError(err);
+    logger.error('SMTP transport initialization failed', info);
+    throw err;
+  }
 
   if (!transporter) {
     if (isProd) {
