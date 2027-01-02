@@ -49,6 +49,11 @@ function createPoolConfig(databaseUrl) {
   url.searchParams.forEach((value, key) => {
     if (key === 'ssl') {
       options.ssl = value === 'true';
+    } else if (key === 'sslaccept') {
+      if (value !== 'strict') {
+        throw new Error('Only sslaccept=strict is supported.');
+      }
+      options.ssl = true;
     } else if (numericOptions.has(key)) {
       options[key] = Number(value);
     } else {
