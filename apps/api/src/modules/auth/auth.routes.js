@@ -146,20 +146,30 @@ async function verifyTurnstileToken(token, remoteIp) {
   }
 }
 
+const lastOtpSentAt = new Map();
+
 async function issueAndSendOtp(user) {
   const otp = generateOtp();
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
-  await prisma.emailOtp.deleteMany({ where: { userId: user.id } });
-  await prisma.emailOtp.create({
-    data: {
-      userId: user.id,
-      otpHash: hashToken(otp),
-      expiresAt,
-    },
-  });
+  await prisma.$transaction([
+    prisma.emailOtp.deleteMany({ where: { userId: user.id } }),
+    prisma.emailOtp.create({
+      data: {
+        userId: user.id,
+        otpHash: hashToken(otp),
+        expiresAt,
+      },
+    }),
+  ]);
 
-  await sendOtpEmail({ to: user.email, name: user.name, otp });
+  try {
+    await sendOtpEmail({ to: user.email, name: user.name, otp });
+    lastOtpSentAt.set(user.id, Date.now());
+    return { emailSent: true };
+  } catch (err) {
+    return { emailSent: false, deliveryErrorCode: err?.code || 'SMTP_ERROR' };
+  }
 }
 
 router.post('/register', authLimiter, async (req, res, next) => {
@@ -286,7 +296,7 @@ router.post('/register', authLimiter, async (req, res, next) => {
       return targetUser;
     });
 
-    await issueAndSendOtp(user);
+    const otpResult = await issueAndSendOtp(user);
 
     await logAuditEvent({
       actorId: user.id,
@@ -294,13 +304,21 @@ router.post('/register', authLimiter, async (req, res, next) => {
       action: 'USER_CREATED',
       entityType: 'USER',
       entityId: user.id,
-      metadata: { email, userType: parsed.userType },
+      metadata: { email, userType: parsed.userType, emailSent: otpResult.emailSent },
       ipAddress: req.ip,
     });
 
     return res.status(201).json({
-      message: 'Verification OTP sent to your email.',
+      accountCreated: true,
+      emailSent: otpResult.emailSent,
+      verificationPending: true,
+      canRetryEmail: true,
+      cooldownSeconds: otpResult.emailSent ? 60 : 0,
+      retryAfterSeconds: otpResult.emailSent ? 60 : 0,
       email,
+      message: otpResult.emailSent
+        ? 'Verification OTP sent to your email.'
+        : 'Account created, but we could not deliver the verification email. Please retry sending the code.',
     });
   } catch (err) {
     if (err instanceof z.ZodError) {
@@ -375,8 +393,34 @@ router.post('/resend-otp', authLimiter, async (req, res, next) => {
       return res.status(400).json({ error: 'Email is already verified.' });
     }
 
-    await issueAndSendOtp(user);
-    return res.json({ message: 'A new verification code has been sent to your email.' });
+    const lastSent = lastOtpSentAt.get(user.id);
+    if (lastSent) {
+      const elapsedMs = Date.now() - lastSent;
+      const remainingSec = Math.ceil((60000 - elapsedMs) / 1000);
+      if (remainingSec > 0) {
+        return res.status(429).json({
+          error: `Please wait ${remainingSec}s before requesting another verification code.`,
+          retryAfterSeconds: remainingSec,
+        });
+      }
+    }
+
+    const otpResult = await issueAndSendOtp(user);
+    if (!otpResult.emailSent) {
+      return res.status(503).json({
+        emailSent: false,
+        verificationPending: true,
+        canRetryEmail: true,
+        retryAfterSeconds: 0,
+        error: 'We could not deliver the verification email right now. Please try again.',
+      });
+    }
+    return res.json({
+      emailSent: true,
+      cooldownSeconds: 60,
+      retryAfterSeconds: 60,
+      message: 'A new verification code has been sent to your email.',
+    });
   } catch (err) {
     next(err);
   }

@@ -38,6 +38,13 @@ export default function RegisterPage() {
   const [, setCaptchaAnswer] = useState('');
   const [captchaRefreshKey, setCaptchaRefreshKey] = useState(0);
 
+  const maskEmail = (raw) => {
+    const [local = '', domain = ''] = String(raw || '').split('@');
+    if (!domain) return raw;
+    const visible = local.slice(0, 2);
+    return `${visible}${'*'.repeat(Math.max(2, local.length - 2))}@${domain}`;
+  };
+
   useEffect(() => {
     if (resendCooldown <= 0) return;
     const interval = setInterval(() => {
@@ -123,9 +130,17 @@ export default function RegisterPage() {
         setCaptchaRefreshKey((k) => k + 1);
         return;
       }
-      setInfo(data.message || `We sent a 6-digit OTP to ${form.email}.`);
+      if (data.emailSent === false) {
+        setError(
+          data.message ||
+            'Account created, but we could not deliver the verification email. Please retry sending the code.'
+        );
+        setResendCooldown(0);
+      } else {
+        setInfo(data.message || `We sent a 6-digit OTP to ${maskEmail(form.email)}.`);
+        setResendCooldown(data.cooldownSeconds || 60);
+      }
       setOtpSendCount(1);
-      setResendCooldown(20);
       setStep('verify');
     } catch {
       setError('Network error. Please try again.');
@@ -172,14 +187,17 @@ export default function RegisterPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: form.email }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (res.status === 429 && data.retryAfterSeconds) {
+          setResendCooldown(data.retryAfterSeconds);
+        }
         setError(data.error || 'Could not resend OTP.');
         return;
       }
       setOtpSendCount((c) => c + 1);
-      setResendCooldown(20);
-      setInfo(data.message || 'A new OTP has been sent to your email.');
+      setResendCooldown(data.cooldownSeconds || 60);
+      setInfo(data.message || `A new OTP has been sent to ${maskEmail(form.email)}.`);
     } catch {
       setError('Network error. Please try again.');
     } finally {

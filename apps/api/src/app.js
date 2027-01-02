@@ -15,6 +15,7 @@ const { sendContactEmail } = require('./common/mail.service');
 const { prisma } = require('./database/prisma');
 
 const app = express();
+app.set('trust proxy', 1);
 
 app.use(helmet());
 app.use(

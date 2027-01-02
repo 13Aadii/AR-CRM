@@ -1,12 +1,37 @@
 const nodemailer = require('nodemailer');
+const { logger } = require('./logger');
+
+let customTransporterFactory = null;
+
+function setTransporterFactory(factory) {
+  customTransporterFactory = factory;
+}
+
+function getSmtpConfig() {
+  const host = process.env.SMTP_HOST?.trim();
+  const port = Number(process.env.SMTP_PORT || 587);
+  const user = process.env.SMTP_USER?.trim();
+  const pass = process.env.SMTP_PASS;
+  const from = (process.env.SMTP_FROM || process.env.SMTP_USER || '').trim();
+  const timeoutMs = Number(process.env.SMTP_TIMEOUT_MS || 10000);
+  const isProd = process.env.NODE_ENV === 'production';
+
+  return { host, port, user, pass, from, timeoutMs, isProd };
+}
 
 function createTransporter() {
-  const host = process.env.SMTP_HOST;
-  const port = Number(process.env.SMTP_PORT || 587);
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
+  if (customTransporterFactory) {
+    return customTransporterFactory();
+  }
+
+  const { host, port, user, pass, timeoutMs, isProd } = getSmtpConfig();
 
   if (!host || !user || !pass) {
+    if (isProd) {
+      const err = new Error('SMTP configuration is missing in production.');
+      err.code = 'SMTP_NOT_CONFIGURED';
+      throw err;
+    }
     return null;
   }
 
@@ -14,13 +39,50 @@ function createTransporter() {
     host,
     port,
     secure: port === 465,
+    requireTLS: port === 587,
     auth: { user, pass },
+    connectionTimeout: timeoutMs,
+    greetingTimeout: timeoutMs,
+    socketTimeout: timeoutMs,
   });
 }
 
+function sanitizeSmtpError(err) {
+  return {
+    code: err?.code || 'SMTP_ERROR',
+    command: err?.command || undefined,
+    responseCode: err?.responseCode || undefined,
+    message: err?.message || 'SMTP delivery failed',
+  };
+}
+
+async function verifySmtpConnection() {
+  try {
+    const transporter = createTransporter();
+    if (!transporter) {
+      return { ok: false, mocked: true, reason: 'SMTP not configured in non-production environment' };
+    }
+    await transporter.verify();
+    return { ok: true, mocked: false };
+  } catch (err) {
+    const info = sanitizeSmtpError(err);
+    logger.error('SMTP verification failed', info);
+    return { ok: false, mocked: false, error: info.code };
+  }
+}
+
 async function sendOtpEmail({ to, name, otp }) {
-  const transporter = createTransporter();
-  const from = process.env.SMTP_FROM || process.env.SMTP_USER || 'no-reply@ar-crm.local';
+  const { from, isProd } = getSmtpConfig();
+  const sender = from || 'no-reply@ar-crm.local';
+
+  let transporter;
+  try {
+    transporter = createTransporter();
+  } catch (err) {
+    const info = sanitizeSmtpError(err);
+    logger.error('SMTP transport initialization failed', info);
+    throw err;
+  }
 
   const subject = `Your AR.CRM Verification Code: ${otp}`;
   const text = `Hi ${name || 'there'},\n\nYour verification code is: ${otp}\n\nThis code expires in 10 minutes.\n\nIf you did not request this, please ignore this email.`;
@@ -39,12 +101,29 @@ async function sendOtpEmail({ to, name, otp }) {
   );
 
   if (!transporter) {
-    console.warn(`[MAIL] SMTP not configured. OTP for ${to}: ${otp}`);
-    return { mocked: true };
+    if (isProd) {
+      const err = new Error('SMTP configuration is missing in production.');
+      err.code = 'SMTP_NOT_CONFIGURED';
+      throw err;
+    }
+    logger.warn('SMTP not configured in non-production; OTP email mocked', { to });
+    return { mocked: true, accepted: true };
   }
 
-  await transporter.sendMail({ from, to, subject, text, html });
-  return { mocked: false };
+  try {
+    const info = await transporter.sendMail({ from: sender, to, subject, text, html });
+    const accepted = Array.isArray(info?.accepted) ? info.accepted.length > 0 : true;
+    if (!accepted) {
+      const rejectErr = new Error('SMTP server did not accept recipient.');
+      rejectErr.code = 'SMTP_REJECTED';
+      throw rejectErr;
+    }
+    return { mocked: false, accepted: true, messageId: info?.messageId };
+  } catch (err) {
+    const info = sanitizeSmtpError(err);
+    logger.error('OTP email delivery failed', { to, ...info });
+    throw err;
+  }
 }
 
 function escapeHtml(str) {
@@ -79,9 +158,10 @@ function wrapEmailLayout(title, bodyHtml) {
 }
 
 async function sendContactEmail({ name, email, topic, message }) {
+  const { from } = getSmtpConfig();
   const transporter = createTransporter();
   const to = process.env.CONTACT_EMAIL || process.env.SMTP_USER || process.env.SMTP_FROM;
-  const from = process.env.SMTP_FROM || process.env.SMTP_USER || 'no-reply@ar-crm.local';
+  const sender = from || 'no-reply@ar-crm.local';
 
   if (!transporter || !to) {
     throw new Error('Email service is not configured.');
@@ -101,7 +181,7 @@ async function sendContactEmail({ name, email, topic, message }) {
   );
 
   await transporter.sendMail({
-    from,
+    from: sender,
     to,
     replyTo: email,
     subject: `New Contact Message: ${topic} (from ${name})`,
@@ -110,4 +190,9 @@ async function sendContactEmail({ name, email, topic, message }) {
   });
 }
 
-module.exports = { sendOtpEmail, sendContactEmail };
+module.exports = {
+  sendOtpEmail,
+  sendContactEmail,
+  verifySmtpConnection,
+  setTransporterFactory,
+};
