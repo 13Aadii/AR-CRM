@@ -6,7 +6,7 @@ node_modules/
 .env
 .env.*
 !.env.example
-
+.env.staging
 # Build output
 dist/
 build/

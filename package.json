@@ -17,5 +17,9 @@
   "overrides": {
     "effect": "^3.22.1",
     "mysql2": "^3.25.0"
+  },
+  "devDependencies": {
+    "dotenv-cli": "^11.1.0",
+    "tsx": "^4.23.18"
   }
 }

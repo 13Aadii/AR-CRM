@@ -1,3 +1,4 @@
+
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
@@ -7,7 +8,16 @@ import { PrismaClient } from '../generated/prisma/client.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-dotenv.config({ path: path.resolve(__dirname, '../.env') });
+
+const isStaging = process.env.APP_ENV === 'staging';
+
+const envFile = isStaging
+  ? '../.env.staging'
+  : '../.env';
+
+dotenv.config({
+  path: path.resolve(__dirname, envFile),
+});
 
 function validateEnv() {
   const emailRaw = process.env.SUPER_ADMIN_EMAIL?.trim();
@@ -15,11 +25,12 @@ function validateEnv() {
 
   if (!emailRaw || !password) {
     throw new Error(
-      'Missing required environment variables: SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD must be set.'
+      'Missing required environment variables: SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD.'
     );
   }
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
   if (!emailRegex.test(emailRaw)) {
     throw new Error('Invalid SUPER_ADMIN_EMAIL format.');
   }
@@ -44,10 +55,11 @@ function validateEnv() {
   }
 
   if (!process.env.DATABASE_URL) {
-    throw new Error('Missing DATABASE_URL in apps/api/.env.');
+    throw new Error('Missing DATABASE_URL.');
   }
 
   let dbUrl;
+
   try {
     dbUrl = new URL(process.env.DATABASE_URL);
   } catch {
@@ -55,25 +67,44 @@ function validateEnv() {
   }
 
   if (dbUrl.protocol !== 'mysql:') {
-    throw new Error(`Unsupported DATABASE_URL protocol "${dbUrl.protocol}". Expected "mysql:".`);
+    throw new Error(
+      `Unsupported DATABASE_URL protocol "${dbUrl.protocol}". Expected "mysql:".`
+    );
   }
 
-  const host = dbUrl.hostname;
-  const port = Number(dbUrl.port || 3308);
+  const host = dbUrl.hostname.toLowerCase();
+  const port = Number(dbUrl.port || 3306);
   const database = dbUrl.pathname.replace(/^\//, '');
   const user = decodeURIComponent(dbUrl.username);
   const dbPassword = decodeURIComponent(dbUrl.password);
 
-  if (!host || !user || !dbPassword) {
-    throw new Error('DATABASE_URL must include valid host and credentials.');
+  if (!host || !user || !dbPassword || !database) {
+    throw new Error(
+      'DATABASE_URL must include host, user, password, and database.'
+    );
   }
 
-  if (database !== 'ar_crm') {
-    throw new Error(`DATABASE_URL must target the "ar_crm" database (got "${database || 'none'}").`);
-  }
-
-  if (port !== 3308) {
-    throw new Error(`DATABASE_URL must use port 3308 for this local setup (got ${port}).`);
+  if (isStaging) {
+    if (
+      host !== 'gateway01.ap-southeast-1.prod.aws.tidbcloud.com' ||
+      port !== 4000 ||
+      database !== 'ar_crm_staging' ||
+      dbUrl.searchParams.get('sslaccept') !== 'strict'
+    ) {
+      throw new Error(
+        'Staging database validation failed. Refusing to seed.'
+      );
+    }
+  } else {
+    if (
+      !['127.0.0.1', 'localhost'].includes(host) ||
+      port !== 3308 ||
+      database !== 'ar_crm'
+    ) {
+      throw new Error(
+        'Local database validation failed. Refusing to seed.'
+      );
+    }
   }
 
   return {
@@ -86,6 +117,7 @@ function validateEnv() {
       password: dbPassword,
       database,
       connectionLimit: 5,
+      ...(isStaging ? { ssl: true } : {}),
     },
   };
 }
@@ -95,40 +127,53 @@ async function main() {
 
   try {
     const { email, password, poolConfig } = validateEnv();
-    const adapter = new PrismaMariaDb(poolConfig, { database: poolConfig.database });
+
+    const adapter = new PrismaMariaDb(poolConfig, {
+      database: poolConfig.database,
+    });
+
     prisma = new PrismaClient({ adapter });
 
     const superAdmins = await prisma.user.findMany({
       where: { isSuperAdmin: true },
-      select: { id: true, email: true },
+      select: {
+        id: true,
+        email: true,
+      },
     });
 
-    // Case D: More than one Super Admin exists
+    // Case D: More than one Super Admin exists.
     if (superAdmins.length > 1) {
       throw new Error(
         `Security integrity error: ${superAdmins.length} Super Admin accounts exist. Manual audit required.`
       );
     }
 
-    // Case B: One Super Admin already exists
+    // Case B: A Super Admin already exists.
     if (superAdmins.length === 1) {
       const existingEmail = superAdmins[0].email;
+
       console.log(`Existing Super Admin: ${existingEmail}`);
       console.log(`Configured SUPER_ADMIN_EMAIL: ${email}`);
+
       if (existingEmail !== email) {
         console.log(
-          'Configured email differs from existing Super Admin; existing account will not be replaced or modified.'
+          'Configured email differs from existing Super Admin. Existing account will not be replaced or modified.'
         );
       } else {
         console.log('Super Admin already exists. No changes made.');
       }
+
       return;
     }
 
-    // Case C: Configured email belongs to an existing ordinary user
+    // Case C: The configured email belongs to an ordinary user.
     const existingUser = await prisma.user.findUnique({
       where: { email },
-      select: { id: true, isSuperAdmin: true },
+      select: {
+        id: true,
+        isSuperAdmin: true,
+      },
     });
 
     if (existingUser && !existingUser.isSuperAdmin) {
@@ -137,8 +182,9 @@ async function main() {
       );
     }
 
-    // Case A: No Super Admin exists -> create exactly one
+    // Case A: No Super Admin exists. Create exactly one.
     const passwordHash = await bcrypt.hash(password, 12);
+
     const created = await prisma.user.create({
       data: {
         name: 'Super Admin',
@@ -146,26 +192,44 @@ async function main() {
         passwordHash,
         isSuperAdmin: true,
         isActive: true,
+        emailVerified: true,
       },
-      select: { id: true, email: true },
+      select: {
+        id: true,
+        email: true,
+      },
     });
 
-    console.log(`Bootstrapped Super Admin: ${created.email} (id: ${created.id})`);
+    console.log(
+      `Bootstrapped Super Admin: ${created.email} (id: ${created.id})`
+    );
   } catch (err) {
     if (err.code === 'P2002') {
       const target = String(err.meta?.target || '');
-      if (target.includes('superAdminGuard') || target.includes('uniq_single_super_admin')) {
+
+      if (
+        target.includes('superAdminGuard') ||
+        target.includes('uniq_single_super_admin')
+      ) {
         throw new Error(
-          'Unique constraint violation: a Super Admin account already exists (uniq_single_super_admin).'
+          'Unique constraint violation: a Super Admin account already exists.'
         );
       }
-      if (target.includes('email') || target.includes('User_email_key')) {
+
+      if (
+        target.includes('email') ||
+        target.includes('User_email_key')
+      ) {
         throw new Error(
           'Unique constraint violation: an account with this email already exists.'
         );
       }
-      throw new Error('Unique constraint violation during Super Admin bootstrap.');
+
+      throw new Error(
+        'Unique constraint violation during Super Admin bootstrap.'
+      );
     }
+
     throw err;
   } finally {
     if (prisma) {
