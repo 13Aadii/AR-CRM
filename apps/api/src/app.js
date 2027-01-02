@@ -28,7 +28,27 @@ app.use(cookieParser());
 
 app.get('/', (_req, res) => res.json({ service: 'ar-crm-api', status: 'ok' }));
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
+app.get('/health/ready', async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
 
+    return res.status(200).json({
+      status: 'ok',
+      checks: {
+        database: 'connected',
+      },
+    });
+  } catch (error) {
+    console.error('Database readiness check failed:', error.message);
+
+    return res.status(503).json({
+      status: 'error',
+      checks: {
+        database: 'unavailable',
+      },
+    });
+  }
+});
 const contactSchema = z.object({
   name: z.string().trim().min(2).max(100),
   email: z.string().trim().email(),
