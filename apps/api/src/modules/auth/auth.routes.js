@@ -27,22 +27,28 @@ function hashToken(raw) {
   return crypto.createHash('sha256').update(raw).digest('hex');
 }
 
+
 function setAuthCookies(res, accessToken, refreshToken) {
-  const isProd = process.env.NODE_ENV === 'production';
-  res.cookie('accessToken', accessToken, {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: 'lax',
-    maxAge: 15 * 60 * 1000,
-  });
-  res.cookie('refreshToken', refreshToken, {
-    httpOnly: true,
-    secure: isProd,
-    sameSite: 'lax',
-    path: '/api/auth',
-    maxAge: REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000,
-  });
+    const isProd = process.env.NODE_ENV === 'production';
+
+    const cookieOptions = {
+        httpOnly: true,
+        secure: isProd,
+        sameSite: isProd ? 'none' : 'lax',
+    };
+
+    res.cookie('accessToken', accessToken, {
+        ...cookieOptions,
+        maxAge: 15 * 60 * 1000,
+    });
+
+    res.cookie('refreshToken', refreshToken, {
+        ...cookieOptions,
+        path: '/api/auth',
+        maxAge: REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000,
+    });
 }
+
 
 const loginSchema = z.object({
   email: z.string({ required_error: 'Email is required.' }).email('Please enter a valid email address.'),
