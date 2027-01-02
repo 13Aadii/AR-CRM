@@ -204,8 +204,8 @@ export default function SettingsSection({ orgName = '', orgId = '', user = null,
               },
               {
                 key: 'enforceTurnstile',
-                label: 'Enforce Security Verification (Turnstile)',
-                desc: 'Require Cloudflare Turnstile verification on login and registration.',
+                label: 'Enforce Security Verification (CAPTCHA)',
+                desc: 'Require maths CAPTCHA verification on login and registration.',
               },
               {
                 key: 'maintenanceMode',

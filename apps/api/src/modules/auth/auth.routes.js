@@ -8,6 +8,7 @@ const { prisma } = require('../../database/prisma');
 const { authenticate } = require('../../middleware/auth.middleware');
 const { logAuditEvent } = require('../../common/audit.service');
 const { sendOtpEmail } = require('../../common/mail.service');
+const { generateChallenge, verifyCaptchaToken } = require('../../common/captcha.service');
 const { JWT_ACCESS_SECRET: ACCESS_SECRET } = require('../../config/env');
 
 const router = express.Router();
@@ -110,41 +111,15 @@ function generateOtp() {
   return String(crypto.randomInt(100000, 1000000));
 }
 
-// --- Cloudflare Turnstile & Login Attempt Tracking ---
-const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+// --- Login Attempt Tracking ---
 const MAX_LOGIN_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
 const failedLoginAttempts = new Map(); // email -> { count, lockedUntil }
 
-async function verifyTurnstileToken(token, remoteIp) {
-  const secret =
-    process.env.TURNSTILE_SECRET_KEY ||
-    (process.env.NODE_ENV !== 'production' ? '1x0000000000000000000000000000000AA' : '');
-
-  if (!secret || !token) {
-    return false;
-  }
-
-  try {
-    const body = new URLSearchParams({
-      secret,
-      response: token,
-    });
-    if (remoteIp) {
-      body.append('remoteip', remoteIp);
-    }
-
-    const res = await fetch(TURNSTILE_VERIFY_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: body.toString(),
-    });
-    const data = await res.json();
-    return Boolean(data?.success);
-  } catch {
-    return false;
-  }
-}
+router.get('/captcha', authLimiter, (_req, res) => {
+  const challenge = generateChallenge();
+  return res.json(challenge);
+});
 
 const lastOtpSentAt = new Map();
 
@@ -175,8 +150,9 @@ async function issueAndSendOtp(user) {
 router.post('/register', authLimiter, async (req, res, next) => {
   try {
     const parsed = registerSchema.parse(req.body);
-    if (!(await verifyTurnstileToken(parsed.captchaToken, req.ip))) {
-      return res.status(400).json({ error: 'Security verification failed. Please try again.' });
+    const captchaCheck = verifyCaptchaToken(parsed.captchaToken);
+    if (!captchaCheck.valid) {
+      return res.status(400).json({ error: captchaCheck.error });
     }
     const email = parsed.email.toLowerCase();
 
@@ -441,8 +417,9 @@ router.post('/login', authLimiter, async (req, res, next) => {
       });
     }
 
-    if (!(await verifyTurnstileToken(captchaToken, req.ip))) {
-      return res.status(400).json({ error: 'Security verification failed. Please try again.' });
+    const captchaCheck = verifyCaptchaToken(captchaToken);
+    if (!captchaCheck.valid) {
+      return res.status(400).json({ error: captchaCheck.error });
     }
 
     const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });

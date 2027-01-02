@@ -3,8 +3,18 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const crypto = require('node:crypto');
 const { sendOtpEmail, setTransporterFactory, verifySmtpConnection } = require('../src/common/mail.service');
+const { generateChallenge } = require('../src/common/captcha.service');
 const { prisma } = require('../src/database/prisma');
 const app = require('../src/app');
+
+function makeValidCaptchaToken() {
+  const ch = generateChallenge();
+  const m = ch.question.match(/^(\d+)\s*([+\-*])\s*(\d+)\s*=\s*\?$/);
+  const a = Number(m[1]);
+  const b = Number(m[3]);
+  const ans = m[2] === '+' ? a + b : m[2] === '-' ? a - b : a * b;
+  return `${ch.challengeId}:${ans}`;
+}
 
 function request(server, method, path, body = null, headers = {}) {
   return new Promise((resolve, reject) => {
@@ -182,7 +192,7 @@ describe('Registration recovery, resend cooldown & OTP verification', () => {
         agencyName: 'Test Carrier',
         acceptedTerms: true,
         acknowledgedPrivacy: true,
-        captchaToken: 'dev-bypass',
+        captchaToken: makeValidCaptchaToken(),
       });
       assert.equal(regRes.status, 201);
       assert.equal(regRes.body.accountCreated, true);
@@ -223,7 +233,7 @@ describe('Registration recovery, resend cooldown & OTP verification', () => {
         agencyName: 'Test Carrier',
         acceptedTerms: true,
         acknowledgedPrivacy: true,
-        captchaToken: 'dev-bypass',
+        captchaToken: makeValidCaptchaToken(),
       });
       assert.equal(res.status, 409);
     } finally {
