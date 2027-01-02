@@ -1,3 +1,4 @@
+import { apiUrl } from '../services/api';
 import { useEffect, useRef, useState } from 'react';
 import '../styles/ContactPage.css';
 
@@ -36,8 +37,9 @@ export default function ContactPage() {
     setError('');
     setSending(true);
     try {
-      const res = await fetch('/api/contact', {
+      const res = await fetch(apiUrl('/api/contact'), {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       });
@@ -219,9 +221,8 @@ export default function ContactPage() {
                   >
                     <span>{form.topic}</span>
                     <svg
-                      className={`w-4 h-4 text-[#C6A15B] transition-transform duration-200 ${
-                        topicOpen ? 'rotate-180' : ''
-                      }`}
+                      className={`w-4 h-4 text-[#C6A15B] transition-transform duration-200 ${topicOpen ? 'rotate-180' : ''
+                        }`}
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
@@ -243,11 +244,10 @@ export default function ContactPage() {
                               setForm({ ...form, topic: t });
                               setTopicOpen(false);
                             }}
-                            className={`w-full text-left px-4 py-2 text-sm transition-colors cursor-pointer flex items-center justify-between ${
-                              active
+                            className={`w-full text-left px-4 py-2 text-sm transition-colors cursor-pointer flex items-center justify-between ${active
                                 ? 'bg-[#FAF9F6] text-[#292821] font-medium'
                                 : 'text-[#292821]/75 hover:bg-[#FAF9F6] hover:text-[#292821]'
-                            }`}
+                              }`}
                           >
                             <span>{t}</span>
                             {active && <span className="w-1.5 h-1.5 rounded-full bg-[#C6A15B]" />}

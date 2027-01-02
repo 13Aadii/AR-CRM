@@ -1,3 +1,4 @@
+import { apiUrl } from '../services/api';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -52,11 +53,12 @@ export default function CookieConsentBanner() {
     setVisible(false);
     setCustomizing(false);
 
-    fetch('/api/cookie-consent', {
+    fetch(apiUrl('/api/cookie-consent'), {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
-    }).catch(() => {});
+    }).catch(() => { });
   };
 
   if (!visible) return null;

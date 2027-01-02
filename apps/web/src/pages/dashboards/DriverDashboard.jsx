@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { apiFetch } from '../../services/api';
+import { apiFetch, apiUrl } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import CarrierSidebar from '../../components/dashboard/CarrierSidebar';
 import CarrierTopbar from '../../components/dashboard/CarrierTopbar';
@@ -118,7 +118,7 @@ export default function DriverDashboard() {
         reader.readAsDataURL(docFile);
       });
 
-      const res = await fetch(`/api/orgs/${orgId}/compliance/documents/upload`, {
+      const res = await fetch(apiUrl(`/api/orgs/${orgId}/compliance/documents/upload`), {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -187,9 +187,8 @@ export default function DriverDashboard() {
       />
 
       <div
-        className={`flex-1 min-w-0 flex flex-col transition-all duration-200 ${
-          sidebarOpen ? 'lg:pl-64' : 'lg:pl-20'
-        }`}
+        className={`flex-1 min-w-0 flex flex-col transition-all duration-200 ${sidebarOpen ? 'lg:pl-64' : 'lg:pl-20'
+          }`}
       >
         <CarrierTopbar
           orgName={orgName}
@@ -324,76 +323,76 @@ export default function DriverDashboard() {
               )}
 
               <section className="rounded-xl border border-[#EDE5D8] bg-white overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#EDE5D8] flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-[#292821]">Assigned Vehicle</h3>
-                <span className="text-xs text-[#292821]/55">
-                  {data.assignedTrucks.length}{' '}
-                  {data.assignedTrucks.length === 1 ? 'unit' : 'units'}
-                </span>
-              </div>
-              <div className="p-5">
-                {data.assignedTrucks.length === 0 ? (
-                  <p className="text-xs text-[#292821]/55">No vehicle currently assigned.</p>
-                ) : (
-                  <div className="space-y-4">
-                    {data.assignedTrucks.map((t) => (
-                      <div
-                        key={t.id}
-                        className="p-4 rounded-xl border border-[#EDE5D8] bg-[#FAF9F6]/60 space-y-4"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-[#292821] text-[#FAF9F6] flex items-center justify-center border border-[#C6A15B]/40">
-                              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                                <path d="M1 3h15v13H1zM16 8h4l3 3v5h-7V8z" strokeLinecap="round" strokeLinejoin="round" />
-                              </svg>
+                <div className="px-5 py-4 border-b border-[#EDE5D8] flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-[#292821]">Assigned Vehicle</h3>
+                  <span className="text-xs text-[#292821]/55">
+                    {data.assignedTrucks.length}{' '}
+                    {data.assignedTrucks.length === 1 ? 'unit' : 'units'}
+                  </span>
+                </div>
+                <div className="p-5">
+                  {data.assignedTrucks.length === 0 ? (
+                    <p className="text-xs text-[#292821]/55">No vehicle currently assigned.</p>
+                  ) : (
+                    <div className="space-y-4">
+                      {data.assignedTrucks.map((t) => (
+                        <div
+                          key={t.id}
+                          className="p-4 rounded-xl border border-[#EDE5D8] bg-[#FAF9F6]/60 space-y-4"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-xl bg-[#292821] text-[#FAF9F6] flex items-center justify-center border border-[#C6A15B]/40">
+                                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                                  <path d="M1 3h15v13H1zM16 8h4l3 3v5h-7V8z" strokeLinecap="round" strokeLinejoin="round" />
+                                </svg>
+                              </div>
+                              <div>
+                                <p className="text-sm font-semibold text-[#292821]">
+                                  Unit #{t.unitNumber}
+                                </p>
+                                <p className="text-xs text-[#292821]/60">
+                                  {[t.year, t.make, t.model].filter(Boolean).join(' ') || 'Vehicle'}
+                                </p>
+                              </div>
                             </div>
-                            <div>
-                              <p className="text-sm font-semibold text-[#292821]">
-                                Unit #{t.unitNumber}
-                              </p>
-                              <p className="text-xs text-[#292821]/60">
-                                {[t.year, t.make, t.model].filter(Boolean).join(' ') || 'Vehicle'}
-                              </p>
-                            </div>
+                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium">
+                              {t.status || 'Active'}
+                            </span>
                           </div>
-                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium">
-                            {t.status || 'Active'}
-                          </span>
-                        </div>
 
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                          <div className="p-3 rounded-lg bg-white border border-[#EDE5D8]">
-                            <p className="text-[10px] uppercase tracking-wider text-[#292821]/55">VIN</p>
-                            <p className="text-xs font-medium text-[#292821] mt-1 truncate">
-                              {t.vin || '—'}
-                            </p>
-                          </div>
-                          <div className="p-3 rounded-lg bg-white border border-[#EDE5D8]">
-                            <p className="text-[10px] uppercase tracking-wider text-[#292821]/55">Plate</p>
-                            <p className="text-xs font-medium text-[#292821] mt-1">
-                              {t.licensePlate || t.plateNumber || '—'}
-                            </p>
-                          </div>
-                          <div className="p-3 rounded-lg bg-white border border-[#EDE5D8]">
-                            <p className="text-[10px] uppercase tracking-wider text-[#292821]/55">Type</p>
-                            <p className="text-xs font-medium text-[#292821] mt-1">
-                              {t.unitType || 'Truck'}
-                            </p>
-                          </div>
-                          <div className="p-3 rounded-lg bg-white border border-[#EDE5D8]">
-                            <p className="text-[10px] uppercase tracking-wider text-[#292821]/55">Reg. Expiry</p>
-                            <p className="text-xs font-medium text-[#292821] mt-1">
-                              {t.regExpiry || '—'}
-                            </p>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            <div className="p-3 rounded-lg bg-white border border-[#EDE5D8]">
+                              <p className="text-[10px] uppercase tracking-wider text-[#292821]/55">VIN</p>
+                              <p className="text-xs font-medium text-[#292821] mt-1 truncate">
+                                {t.vin || '—'}
+                              </p>
+                            </div>
+                            <div className="p-3 rounded-lg bg-white border border-[#EDE5D8]">
+                              <p className="text-[10px] uppercase tracking-wider text-[#292821]/55">Plate</p>
+                              <p className="text-xs font-medium text-[#292821] mt-1">
+                                {t.licensePlate || t.plateNumber || '—'}
+                              </p>
+                            </div>
+                            <div className="p-3 rounded-lg bg-white border border-[#EDE5D8]">
+                              <p className="text-[10px] uppercase tracking-wider text-[#292821]/55">Type</p>
+                              <p className="text-xs font-medium text-[#292821] mt-1">
+                                {t.unitType || 'Truck'}
+                              </p>
+                            </div>
+                            <div className="p-3 rounded-lg bg-white border border-[#EDE5D8]">
+                              <p className="text-[10px] uppercase tracking-wider text-[#292821]/55">Reg. Expiry</p>
+                              <p className="text-xs font-medium text-[#292821] mt-1">
+                                {t.regExpiry || '—'}
+                              </p>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </section>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </section>
 
               {activeTab === 'vehicle' && (
                 <section className="rounded-xl border border-[#EDE5D8] bg-white p-5 space-y-4">
@@ -465,9 +464,9 @@ export default function DriverDashboard() {
                     value={Math.max(
                       0,
                       4 -
-                        data.documents.filter(
-                          (d) => String(d.status || '').toUpperCase() === 'VERIFIED'
-                        ).length
+                      data.documents.filter(
+                        (d) => String(d.status || '').toUpperCase() === 'VERIFIED'
+                      ).length
                     )}
                     icon={
                       <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -508,8 +507,8 @@ export default function DriverDashboard() {
                           st === 'VERIFIED'
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             : st === 'REJECTED'
-                            ? 'bg-red-50 text-red-700 border-red-200'
-                            : 'bg-amber-50 text-amber-700 border-amber-200';
+                              ? 'bg-red-50 text-red-700 border-red-200'
+                              : 'bg-amber-50 text-amber-700 border-amber-200';
                         return (
                           <tr key={d.id} className="hover:bg-[#FAF9F6]/70 transition-colors text-xs">
                             <td className="px-5 py-3.5 font-medium text-[#292821]">{d.docType}</td>
@@ -584,9 +583,8 @@ export default function DriverDashboard() {
                               {DOC_TYPE_OPTIONS.find((o) => o.value === docType)?.label || docType}
                             </span>
                             <svg
-                              className={`w-3.5 h-3.5 text-[#C6A15B] shrink-0 transition-transform ${
-                                docTypeOpen ? 'rotate-180' : ''
-                              }`}
+                              className={`w-3.5 h-3.5 text-[#C6A15B] shrink-0 transition-transform ${docTypeOpen ? 'rotate-180' : ''
+                                }`}
                               viewBox="0 0 24 24"
                               fill="none"
                               stroke="currentColor"
@@ -610,11 +608,10 @@ export default function DriverDashboard() {
                                         setDocType(opt.value);
                                         setDocTypeOpen(false);
                                       }}
-                                      className={`w-full text-left px-3 py-2 text-xs transition-colors cursor-pointer ${
-                                        selected
+                                      className={`w-full text-left px-3 py-2 text-xs transition-colors cursor-pointer ${selected
                                           ? 'bg-[#FAF6EC] text-[#292821] font-medium'
                                           : 'text-[#292821]/80 hover:bg-[#FAF9F6]'
-                                      }`}
+                                        }`}
                                     >
                                       {opt.label}
                                     </button>
@@ -648,69 +645,69 @@ export default function DriverDashboard() {
                     </form>
                   </section>
 
-                <section className="rounded-xl border border-[#EDE5D8] bg-white overflow-hidden">
-                  <div className="px-5 py-4 border-b border-[#EDE5D8] flex items-center justify-between">
-                    <div>
-                      <p className="text-[11px] uppercase tracking-[0.16em] text-[#C6A15B] font-medium">
-                        Compliance Checklist
-                      </p>
-                      <h3 className="text-base font-medium text-[#292821] mt-0.5">
-                        Required Compliance Documents
-                      </h3>
+                  <section className="rounded-xl border border-[#EDE5D8] bg-white overflow-hidden">
+                    <div className="px-5 py-4 border-b border-[#EDE5D8] flex items-center justify-between">
+                      <div>
+                        <p className="text-[11px] uppercase tracking-[0.16em] text-[#C6A15B] font-medium">
+                          Compliance Checklist
+                        </p>
+                        <h3 className="text-base font-medium text-[#292821] mt-0.5">
+                          Required Compliance Documents
+                        </h3>
+                      </div>
                     </div>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
-                      <thead className="bg-[#292821] text-[#FAF9F6] text-[11px] uppercase tracking-[0.14em]">
-                        <tr>
-                          <th className="px-5 py-3.5 font-medium">Document</th>
-                          <th className="px-5 py-3.5 font-medium">File</th>
-                          <th className="px-5 py-3.5 font-medium">Expiration</th>
-                          <th className="px-5 py-3.5 font-medium text-right">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#EDE5D8]">
-                        {[
-                          { type: 'CDL', label: "Commercial Driver's License (CDL)" },
-                          { type: 'MEDICAL_CARD', label: 'Medical Certificate' },
-                          { type: 'MVR', label: 'Motor Vehicle Record (MVR)' },
-                          { type: 'ANNUAL_VIOLATIONS', label: 'Annual Certificate of Violations' },
-                        ].map((req) => {
-                          const found = data.documents.find(
-                            (d) => String(d.docType || '').toUpperCase() === req.type
-                          );
-                          const st = String(found?.status || '').toUpperCase();
-                          const badgeCls =
-                            st === 'VERIFIED'
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : st === 'REJECTED'
-                              ? 'bg-red-50 text-red-700 border-red-200'
-                              : 'bg-amber-50 text-amber-700 border-amber-200';
-                          return (
-                            <tr key={req.type} className="hover:bg-[#FAF9F6]/70 transition-colors text-xs">
-                              <td className="px-5 py-3.5 font-medium text-[#292821]">{req.label}</td>
-                              <td className="px-5 py-3.5 text-[#292821]/75">
-                                {found?.fileName || '—'}
-                              </td>
-                              <td className="px-5 py-3.5 text-[#292821]/75">
-                                {found?.expiryDate
-                                  ? new Date(found.expiryDate).toLocaleDateString()
-                                  : '—'}
-                              </td>
-                              <td className="px-5 py-3.5 text-right">
-                                <span
-                                  className={`inline-flex px-2.5 py-0.5 rounded-full border font-medium ${badgeCls}`}
-                                >
-                                  {found ? found.status : 'Missing'}
-                                </span>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead className="bg-[#292821] text-[#FAF9F6] text-[11px] uppercase tracking-[0.14em]">
+                          <tr>
+                            <th className="px-5 py-3.5 font-medium">Document</th>
+                            <th className="px-5 py-3.5 font-medium">File</th>
+                            <th className="px-5 py-3.5 font-medium">Expiration</th>
+                            <th className="px-5 py-3.5 font-medium text-right">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#EDE5D8]">
+                          {[
+                            { type: 'CDL', label: "Commercial Driver's License (CDL)" },
+                            { type: 'MEDICAL_CARD', label: 'Medical Certificate' },
+                            { type: 'MVR', label: 'Motor Vehicle Record (MVR)' },
+                            { type: 'ANNUAL_VIOLATIONS', label: 'Annual Certificate of Violations' },
+                          ].map((req) => {
+                            const found = data.documents.find(
+                              (d) => String(d.docType || '').toUpperCase() === req.type
+                            );
+                            const st = String(found?.status || '').toUpperCase();
+                            const badgeCls =
+                              st === 'VERIFIED'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : st === 'REJECTED'
+                                  ? 'bg-red-50 text-red-700 border-red-200'
+                                  : 'bg-amber-50 text-amber-700 border-amber-200';
+                            return (
+                              <tr key={req.type} className="hover:bg-[#FAF9F6]/70 transition-colors text-xs">
+                                <td className="px-5 py-3.5 font-medium text-[#292821]">{req.label}</td>
+                                <td className="px-5 py-3.5 text-[#292821]/75">
+                                  {found?.fileName || '—'}
+                                </td>
+                                <td className="px-5 py-3.5 text-[#292821]/75">
+                                  {found?.expiryDate
+                                    ? new Date(found.expiryDate).toLocaleDateString()
+                                    : '—'}
+                                </td>
+                                <td className="px-5 py-3.5 text-right">
+                                  <span
+                                    className={`inline-flex px-2.5 py-0.5 rounded-full border font-medium ${badgeCls}`}
+                                  >
+                                    {found ? found.status : 'Missing'}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
                 </>
               )}
             </>

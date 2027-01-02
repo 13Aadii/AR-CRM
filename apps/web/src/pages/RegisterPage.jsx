@@ -1,3 +1,4 @@
+import { apiUrl } from '../services/api';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import CaptchaField from '../components/CaptchaField';
@@ -110,8 +111,9 @@ export default function RegisterPage() {
             ? form.extraAgencyCodes.map((a) => a.trim().toUpperCase()).filter(Boolean)
             : undefined,
       };
-      const res = await fetch('/api/auth/register', {
+      const res = await fetch(apiUrl('/api/auth/register'), {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
@@ -138,8 +140,9 @@ export default function RegisterPage() {
     setInfo('');
     setLoading(true);
     try {
-      const res = await fetch('/api/auth/verify-otp', {
+      const res = await fetch(apiUrl('/api/auth/verify-otp'), {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: form.email, otp }),
       });
@@ -163,8 +166,9 @@ export default function RegisterPage() {
     setInfo('');
     setLoading(true);
     try {
-      const res = await fetch('/api/auth/resend-otp', {
+      const res = await fetch(apiUrl('/api/auth/resend-otp'), {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: form.email }),
       });
@@ -289,9 +293,8 @@ export default function RegisterPage() {
                 >
                   <span>{USER_TYPES.find((t) => t.value === form.userType)?.label}</span>
                   <svg
-                    className={`w-4 h-4 text-[#C6A15B] transition-transform duration-200 ${
-                      roleOpen ? 'rotate-180' : ''
-                    }`}
+                    className={`w-4 h-4 text-[#C6A15B] transition-transform duration-200 ${roleOpen ? 'rotate-180' : ''
+                      }`}
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
@@ -313,11 +316,10 @@ export default function RegisterPage() {
                             setForm({ ...form, userType: t.value });
                             setRoleOpen(false);
                           }}
-                          className={`w-full text-left px-3.5 py-2 text-sm transition-colors cursor-pointer flex items-center justify-between ${
-                            active
-                              ? 'bg-[#FAF9F6] text-[#292821] font-medium'
-                              : 'text-[#292821]/75 hover:bg-[#FAF9F6] hover:text-[#292821]'
-                          }`}
+                          className={`w-full text-left px-3.5 py-2 text-sm transition-colors cursor-pointer flex items-center justify-between ${active
+                            ? 'bg-[#FAF9F6] text-[#292821] font-medium'
+                            : 'text-[#292821]/75 hover:bg-[#FAF9F6] hover:text-[#292821]'
+                            }`}
                         >
                           <span>{t.label}</span>
                           {active && <span className="w-1.5 h-1.5 rounded-full bg-[#C6A15B]" />}
